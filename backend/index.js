@@ -15,13 +15,21 @@ const { OrdersModel } = require("./model/OrdersModel");
 const PORT = process.env.PORT || 3002;
 const uri = process.env.MONGO_URL;
 const TOKEN_KEY = process.env.TOKEN_KEY || "change_this_secret_key_in_env";
+const isProd = process.env.NODE_ENV === "production";
 
 const app = express();
+
+// Trust proxy zaroori hai jab backend AWS EC2/ALB/Nginx ya Render/Railway par HTTPS ke peeche chalta hai
+if (isProd) {
+  app.set("trust proxy", 1);
+}
 
 const allowedOrigins = [
   "http://localhost:3000",
   "http://localhost:3001",
-];
+  process.env.FRONTEND_URL,
+  process.env.DASHBOARD_URL,
+].filter(Boolean);
 
 app.use(
   cors({
@@ -33,6 +41,13 @@ app.use(
 app.use(cookieParser());
 app.use(bodyParser.json());
 app.use(express.json());
+
+const cookieOptions = {
+  httpOnly: true,
+  secure: isProd,
+  sameSite: isProd ? "none" : "lax",
+  maxAge: 3 * 24 * 60 * 60 * 1000,
+};
 
 // --- USER MODEL & AUTH HELPERS ---
 const userSchema = new mongoose.Schema({
@@ -168,11 +183,7 @@ app.post("/signup", async (req, res) => {
 
     // Naya account bilkul reset/blank start hoga (koi starter seed data nahi)
     const token = createSecretToken(user._id);
-    res.cookie("token", token, {
-      httpOnly: false,
-      sameSite: "lax",
-      maxAge: 3 * 24 * 60 * 60 * 1000,
-    });
+    res.cookie("token", token, cookieOptions);
 
     return res.status(201).json({
       success: true,
@@ -216,11 +227,7 @@ app.post("/login", async (req, res) => {
     }
 
     const token = createSecretToken(user._id);
-    res.cookie("token", token, {
-      httpOnly: false,
-      sameSite: "lax",
-      maxAge: 3 * 24 * 60 * 60 * 1000,
-    });
+    res.cookie("token", token, cookieOptions);
 
     return res.status(200).json({
       success: true,
@@ -242,7 +249,11 @@ app.post("/verify-user", verifyAuthToken);
 app.post("/", verifyAuthToken);
 
 app.post("/logout", (req, res) => {
-  res.clearCookie("token", { sameSite: "lax" });
+  res.clearCookie("token", {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: isProd ? "none" : "lax",
+  });
   return res.status(200).json({ success: true, message: "Logged out" });
 });
 
@@ -459,7 +470,7 @@ app.post("/newOrder", async (req, res) => {
   }
 });
 
-// --- FUNDS MODEL & ROUTES (Backend index.js mein add karein) ---
+// --- FUNDS MODEL & ROUTES ---
 const fundsSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", unique: true },
   availableMargin: { type: Number, default: 0 },
