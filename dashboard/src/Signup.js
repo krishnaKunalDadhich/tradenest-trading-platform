@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
 
-const API_BASE = "http://localhost:3002";
+const API_BASE = process.env.REACT_APP_API_URL || "http://localhost:3002";
 
 const Signup = () => {
   const navigate = useNavigate();
@@ -32,7 +32,6 @@ const Signup = () => {
       });
 
       if (data?.success) {
-        // Naye signup ke waqt purana cached name hatayein aur naya username store karein
         localStorage.removeItem("userName");
         const signedUpName =
           data?.user?.name ||
@@ -52,7 +51,7 @@ const Signup = () => {
       }
     } catch (err) {
       setErrorMsg(
-        err.response?.data?.message || "Unable to connect to server (3002)."
+        err.response?.data?.message || "Unable to connect to server."
       );
     } finally {
       setLoading(false);

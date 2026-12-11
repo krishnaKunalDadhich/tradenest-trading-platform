@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useContext, useCallback } from "react";
+import { Link } from "react-router-dom";
 import axios from "axios";
 import GeneralContext from "./GeneralContext";
 
-const API_BASE = "http://localhost:3002";
+const API_BASE = process.env.REACT_APP_API_URL || "http://localhost:3002";
 
 const matchesCurrentUser = (record, currentUser) => {
   if (!currentUser) return true;
@@ -140,7 +141,7 @@ const Positions = ({ currentUser }) => {
       {allPositions.length === 0 ? (
         <p style={{ fontSize: "13px", color: "#666" }}>
           No open positions found. Click &ldquo;Load Sample Positions&rdquo; or
-          place a trade from [Dashboard](http://localhost:3000/).
+          place a trade from <Link to="/">Dashboard</Link>.
         </p>
       ) : (
         <div className="order-table">

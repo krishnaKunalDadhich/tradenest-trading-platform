@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import axios from "axios";
 import GeneralContext from "./GeneralContext";
 
-const API_BASE = "http://localhost:3002";
+const API_BASE = process.env.REACT_APP_API_URL || "http://localhost:3002";
 
 const matchesCurrentUser = (record, currentUser) => {
   if (!currentUser) return true;

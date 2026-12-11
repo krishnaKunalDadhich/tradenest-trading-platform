@@ -3,6 +3,8 @@ import axios from "axios";
 import GeneralContext from "./GeneralContext";
 import "./BuyActionWindow.css";
 
+const API_BASE = process.env.REACT_APP_API_URL || "http://localhost:3002";
+
 const SellActionWindow = ({ uid }) => {
   const [stockQuantity, setStockQuantity] = useState(1);
   const [stockPrice, setStockPrice] = useState(0.0);
@@ -17,7 +19,7 @@ const SellActionWindow = ({ uid }) => {
 
   const fetchHoldings = useCallback(() => {
     axios
-      .get("http://localhost:3002/allHoldings")
+      .get(`${API_BASE}/allHoldings`, { withCredentials: true })
       .then((res) => {
         setHoldings(Array.isArray(res.data) ? res.data : []);
       })
@@ -36,7 +38,9 @@ const SellActionWindow = ({ uid }) => {
     let isMounted = true;
 
     axios
-      .get(`http://localhost:3002/stockQuote/${encodeURIComponent(uid)}`)
+      .get(`${API_BASE}/stockQuote/${encodeURIComponent(uid)}`, {
+        withCredentials: true,
+      })
       .then((res) => {
         if (!isMounted) return;
         const quotePrice = Number(res.data?.price);
@@ -104,12 +108,16 @@ const SellActionWindow = ({ uid }) => {
     setIsError(false);
 
     try {
-      const res = await axios.post("http://localhost:3002/newOrder", {
-        name: uid,
-        qty: qtyNum,
-        price: priceNum,
-        mode: "SELL",
-      });
+      const res = await axios.post(
+        `${API_BASE}/newOrder`,
+        {
+          name: uid,
+          qty: qtyNum,
+          price: priceNum,
+          mode: "SELL",
+        },
+        { withCredentials: true }
+      );
 
       console.log("Sell order saved:", res.data);
       setStatusMessage(
@@ -127,7 +135,8 @@ const SellActionWindow = ({ uid }) => {
       console.error("Failed to place sell order:", error);
       setIsError(true);
       setStatusMessage(
-        "Sell order place nahi ho paaya. Backend aur MongoDB check karein."
+        error.response?.data?.message ||
+          "Sell order place nahi ho paaya. Backend aur MongoDB check karein."
       );
     } finally {
       setIsSubmitting(false);

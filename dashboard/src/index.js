@@ -8,7 +8,11 @@ import Home from "./components/Home";
 import Login from "./Login";
 import Signup from "./Signup";
 
-const API_BASE = "http://localhost:3002";
+const API_BASE = process.env.REACT_APP_API_URL || "http://localhost:3002";
+
+// Global Axios defaults — har request ke saath cookie & base URL automatically jayega
+axios.defaults.baseURL = API_BASE;
+axios.defaults.withCredentials = true;
 
 const ProtectedHome = () => {
   const [authState, setAuthState] = useState({
@@ -19,11 +23,7 @@ const ProtectedHome = () => {
 
   const verifySession = useCallback(async () => {
     try {
-      const { data } = await axios.post(
-        `${API_BASE}/verify-user`,
-        {},
-        { withCredentials: true }
-      );
+      const { data } = await axios.post("/verify-user", {});
       if (data?.status) {
         setAuthState({
           loading: false,
