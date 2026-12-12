@@ -19,25 +19,50 @@ const isProd = process.env.NODE_ENV === "production";
 
 const app = express();
 
-// Trust proxy zaroori hai jab backend AWS EC2/ALB/Nginx ya Render/Railway par HTTPS ke peeche chalta hai
+// Trust proxy zaroori hai jab backend Render / Railway / Nginx par HTTPS ke peeche chalta hai
 if (isProd) {
   app.set("trust proxy", 1);
 }
 
+const normalizeOrigin = (url) => {
+  if (!url || typeof url !== "string") return null;
+  return url.trim().replace(/\/+$/, "");
+};
+
 const allowedOrigins = [
   "http://localhost:3000",
   "http://localhost:3001",
+  "http://localhost:5173",
+  "https://tradenest-app.netlify.app",
+  "https://tradenest-dashboard.netlify.app",
   process.env.FRONTEND_URL,
   process.env.DASHBOARD_URL,
-].filter(Boolean);
+]
+  .map(normalizeOrigin)
+  .filter(Boolean);
 
-app.use(
-  cors({
-    origin: allowedOrigins,
-    methods: ["GET", "POST", "PUT", "DELETE"],
-    credentials: true,
-  })
-);
+const corsOptions = {
+  origin: function (origin, callback) {
+    // Allow non-browser requests (Postman, curl, server-to-server) without Origin header
+    if (!origin) {
+      return callback(null, true);
+    }
+
+    const cleanedOrigin = normalizeOrigin(origin);
+    if (allowedOrigins.includes(cleanedOrigin)) {
+      return callback(null, true);
+    }
+
+    console.warn("Blocked by CORS:", origin);
+    return callback(new Error("Not allowed by CORS"));
+  },
+  methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+  credentials: true,
+};
+
+app.use(cors(corsOptions));
+app.options("*", cors(corsOptions));
 app.use(cookieParser());
 app.use(bodyParser.json());
 app.use(express.json());
@@ -48,6 +73,11 @@ const cookieOptions = {
   sameSite: isProd ? "none" : "lax",
   maxAge: 3 * 24 * 60 * 60 * 1000,
 };
+
+// Health check route
+app.get("/health", (req, res) => {
+  res.status(200).json({ status: "ok", service: "tradenest-api" });
+});
 
 // --- USER MODEL & AUTH HELPERS ---
 const userSchema = new mongoose.Schema({
@@ -181,7 +211,6 @@ app.post("/signup", async (req, res) => {
       password,
     });
 
-    // Naya account bilkul reset/blank start hoga (koi starter seed data nahi)
     const token = createSecretToken(user._id);
     res.cookie("token", token, cookieOptions);
 
@@ -561,6 +590,7 @@ async function startServer() {
     });
   } catch (err) {
     console.error("DB connection error:", err);
+    process.exit(1);
   }
 }
 
